@@ -645,3 +645,53 @@ def test_a_section_reference_says_which_document_it_is_in():
             assert ".md" in before or inside_link_to_a_page, (
                 f"{page.name} cites §{match.group(1)} without saying which document: "
                 f"...{text[max(0, match.start() - 40):match.end() + 20]}...")
+
+
+# --- every flag the documentation tells someone to type -------------------------------
+
+def test_every_documented_cli_flag_exists():
+    """`evalseal diff --before X --after Y` was in fingerprint-schemes.md; `diff`
+    takes two positional arguments, so that line exits with "Got unexpected extra
+    argument(s)". `evalseal import --provenance` was in integrations.md, left over from
+    a design that was not what shipped.
+
+    Scope: anything written as a runnable `evalseal <command> … --flag`, in any markdown
+    file in the repository, inside a code fence or not. A flag that does not exist yet
+    does not belong in a command line — describe it in prose instead.
+    """
+    import re
+
+    import typer.main
+
+    from evalseal.cli import app
+
+    cli = typer.main.get_command(app)
+    known = {}
+    for name, command in cli.commands.items():
+        options = set()
+        for parameter in command.params:
+            options.update(parameter.opts)
+            options.update(parameter.secondary_opts)
+        known[name] = {o for o in options if o.startswith("--")}
+    assert len(known) >= 16, known.keys()
+
+    root = DOCS.parent
+    files = [p for p in root.rglob("*.md")
+             if not {".git", "node_modules", ".venv", "build", "dist"} & set(p.parts)]
+    unknown, checked = [], 0
+    for path in files:
+        # A trailing backslash continues a shell line; join before scanning.
+        text = re.sub(r"\\\n\s*", " ", path.read_text(encoding="utf-8"))
+        for line in text.splitlines():
+            for match in re.finditer(r"evalseal\s+([a-z-]+)((?:\s+[^\s|`]+)*)", line):
+                name, rest = match.group(1), match.group(2)
+                if name not in known:
+                    continue  # `evalseal run`-like prose, or a word that is not a command
+                for flag in re.findall(r"(--[a-z0-9-]+)", rest):
+                    checked += 1
+                    if flag not in known[name]:
+                        unknown.append(
+                            f"{path.relative_to(root)}: evalseal {name} {flag}")
+
+    assert not unknown, "flags no command has:\n  " + "\n  ".join(sorted(set(unknown)))
+    assert checked > 150, f"only {checked} flag uses found; the scan has drifted"

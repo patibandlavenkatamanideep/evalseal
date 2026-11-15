@@ -101,6 +101,18 @@ older version still verifies.
 
 ### Fixed
 
+- **Two documented commands that do not work as written.**
+  `docs/fingerprint-schemes.md` told a reader to call `diff` with `--before` and
+  `--after`; it takes two positional arguments, so the line as printed exits with
+  *Got unexpected extra argument(s)*. And
+  `docs/integrations.md` still described `evalseal import` as *proposed - not
+  implemented*, with a `--provenance` flag and a generic JSONL shape, in the cycle that
+  shipped it — so the integration page said EvalSeal could not do the thing it now does,
+  and named a design that was deliberately not what shipped (an assertion-configuration
+  hash standing in for the rubric hash would manufacture the comparability the export
+  cannot support). Every `evalseal … --flag` in every markdown file is now checked
+  against the real CLI: 221 flag uses, three of which were wrong.
+
 - **Four claims in the delivery documents the evidence did not support.**
   readiness.md and reviewer-checklist.md said **nine** schema versions verify where
   `SUPPORTED_SCHEMAS` holds ten (1.0 … 1.9) — and the test behind that claim looped over

@@ -61,47 +61,58 @@ evalseal anchor report.json --ledger .evalseal/ledger.jsonl \
 This does not interpret the exported file. It proves the file is unchanged since it was
 anchored alongside the receipt.
 
-## Proposed: importing another tool's results
+## Importing another tool's results
 
-The v2.3 importer would turn results a tool has already produced into a sealed record,
-without re-running anything. The generic shape, which a tool-specific importer would
-produce from that tool's export:
-
-```jsonl
-{"case_id": "refund-policy-3", "repeat": 0, "score": 1.0}
-{"case_id": "refund-policy-3", "repeat": 1, "score": 0.0}
-```
+**One adapter is implemented: promptfoo.** `evalseal import` reads a promptfoo export
+into a sealed record, without re-running anything:
 
 ```bash
-# proposed - not implemented
-evalseal import results.jsonl --provenance export-metadata.json --ledger .evalseal/l.jsonl
+evalseal import your-export.json --ledger .evalseal/promptfoo.jsonl
 ```
 
-The importer would seal the SHA-256 of the exported file as provenance, compute flip rates
-and intervals from the repeats, and produce an ordinary record that `verify`, `diff`,
-`gate`, `report` and `anchor` all accept. What it could not do is vouch for how the tool
-produced the scores: the receipt would say "these are the scores in this file", and its
-provenance would name the file, not a model call EvalSeal observed. That distinction
-would be recorded in the manifest rather than blurred.
+It seals the SHA-256 of the export, so `verify --artifacts` can show that the file you
+kept is the file that was sealed, and produces an ordinary record that `verify`, `diff`,
+`gate`, `report` and `anchor` accept. What it does **not** do is vouch for how the tool
+produced the scores: the receipt says "these are the scores in this file", and its
+provenance names the file, not a model call EvalSeal observed. That distinction is
+recorded rather than blurred — `manifest.imported.gaps` names every field the export
+could not fill, and an imported receipt is never comparable, because the grading code
+belongs to another tool.
 
-### promptfoo (proposed wrapper shape)
+[The quickstart](../examples/integrations/promptfoo/README.md) runs it end to end;
+[the field mapping](importers/promptfoo.md) has a column for what each field does not
+support.
+
+**There is no generic import format.** A line like
+`{"case_id": "refund-policy-3", "repeat": 0, "score": 1.0}` reads cleanly and carries no
+provenance whatsoever, which is the opposite of the point; and a framework written
+against one example fits one example. The sections below are **proposed** — kept for the
+ownership and trust-boundary analysis, not as a promise of a shape.
+
+### promptfoo (implemented)
 
 - **promptfoo owns:** the test configuration, providers, assertions, running the matrix,
   caching, and its result viewer.
-- **EvalSeal would own:** repeating each test and measuring flips, sealing the result,
-  checking that a comparison keeps the same assertions, and the PR artifact.
-- **Shape:** run the suite several times, or with repetition if the promptfoo version in
-  use supports it; export the per-test results as JSON; map each test to a `case_id` and
-  each pass or fail to a score; import and seal. The assertion configuration's hash
-  would stand in for the rubric hash, so a changed assertion makes two runs incomparable.
+- **EvalSeal owns:** reading the repeats promptfoo recorded and measuring flips over
+  them, separating a row nothing graded from a row that was graded and failed, sealing
+  the result, and the PR artifact. It does not repeat anything itself on an import.
+- **Shape:** `promptfoo eval -o export.json`, then `evalseal import`. Repeats come from
+  `repeatGroupId` and `repeatIndex`; case ids from `testCase.description`, or a digest
+  of the case's vars when it has no description — never from `testIdx`, which looks like
+  a case index and is a row index.
+- **Trust boundary:** EvalSeal seals promptfoo's own record of the results. It can show
+  that export has not changed since it was sealed. It cannot confirm the provider calls
+  behind it happened, because promptfoo made them — and it cannot check that two exports
+  were graded the same way, because the grading code is promptfoo's and the export names
+  its version without digesting it. So two imports are **never** comparable, and two
+  missing that same field are not thereby comparable.
 
-- **Trust boundary:** EvalSeal would seal promptfoo's own record of the results. It can
-  prove that export has not changed since it was sealed, and that two exports were
-  produced under the same assertion configuration. It cannot confirm the provider calls
-  behind them happened, because promptfoo made them.
-
-The exact export fields will be taken from promptfoo's documented output format and
-verified against a real export when the importer is built. None are assumed here.
+What was assumed here before the importer existed — an assertion-configuration hash
+standing in for the rubric hash — is not what shipped: an assertion config is not the
+code that grades, and hashing it would have manufactured exactly the comparability the
+export cannot support. The mapping was written against a real export from promptfoo
+0.125.1 (`results.version: 3`) before any importer code, and its provenance is recorded
+beside the fixture.
 
 ### Braintrust (proposed wrapper shape)
 

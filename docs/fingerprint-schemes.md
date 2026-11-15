@@ -91,7 +91,7 @@ The workflow is two deliberate steps.
 different events, and a scheme bump hides the difference if you skip this.
 
 ```
-evalseal diff --before evals/baseline-receipt.json --after report.json
+evalseal diff evals/baseline-receipt.json report.json
 ```
 
 Under scheme 3 the diff names the new fields, so `scorer implementation`,

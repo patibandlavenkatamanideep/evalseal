@@ -695,3 +695,143 @@ def test_every_documented_cli_flag_exists():
 
     assert not unknown, "flags no command has:\n  " + "\n  ".join(sorted(set(unknown)))
     assert checked > 150, f"only {checked} flag uses found; the scan has drifted"
+
+
+# --- the configuration the documentation tells someone to write -----------------------
+#
+# A wrong key in a documented policy or suite file is not a cosmetic error: both loaders
+# refuse unknown keys, so the reader who copies the example gets an exit, not a warning.
+
+def _json_blocks(text: str):
+    import json
+    import re
+
+    for block in re.findall(r"```(?:json|jsonc)?\n(\{.*?\})\n```", text, re.DOTALL):
+        try:
+            payload = json.loads(block)
+        except ValueError:
+            continue          # prose, a fragment, or jsonc with comments
+        if isinstance(payload, dict):
+            yield payload
+
+
+def _markdown_files():
+    root = DOCS.parent
+    return [p for p in root.rglob("*.md")
+            if not {".git", "node_modules", ".venv", "build", "dist"} & set(p.parts)]
+
+
+def _policy_blocks(text: str):
+    """Every YAML or JSON block that is a policy, or a fragment of one."""
+    import re
+
+    import yaml
+
+    from evalseal.policy import Policy
+
+    candidates = [b for b in re.findall(r"```ya?ml\n(.*?)\n```", text, re.DOTALL)
+                  if "```" not in b]
+    candidates += re.findall(r"```(?:json|jsonc)?\n(\{.*?\})\n```", text, re.DOTALL)
+    for block in candidates:
+        try:
+            payload = yaml.safe_load(block)          # a superset of JSON
+        except yaml.YAMLError:
+            continue
+        if not isinstance(payload, dict):
+            continue
+        if not set(payload) & set(Policy.model_fields):
+            continue
+        if {"dataset", "evaluator", "scorer", "n_repeats"} & set(payload):
+            continue      # a suite file, which also has a `run` section
+        yield payload
+
+
+def _section_model(section: str):
+    from typing import get_args
+
+    from pydantic import BaseModel
+
+    from evalseal.policy import Policy
+
+    annotation = Policy.model_fields[section].annotation
+    args = [a for a in get_args(annotation) if a is not type(None)]
+    candidate = args[0] if args else annotation
+    if isinstance(candidate, type) and issubclass(candidate, BaseModel):
+        return candidate
+    return None
+
+
+def test_every_documented_policy_validates_or_names_real_fields():
+    """A complete example must load; a fragment must at least use real field names.
+
+    The difference matters: statistical-contract.md shows two keys of `drift` to explain
+    the budget states, and demanding `drift.baseline` of that would be pedantry. Demanding
+    that `regression_budget_policy` still exists is not.
+    """
+    from evalseal.policy import Policy
+
+    complete = fragments = 0
+    for path in _markdown_files():
+        for payload in _policy_blocks(path.read_text(encoding="utf-8")):
+            if "version" in payload:
+                complete += 1
+                Policy.model_validate(payload)      # raises, naming the bad key
+                continue
+            fragments += 1
+            for section, body in payload.items():
+                assert section in Policy.model_fields, \
+                    f"{path.name}: a policy has no section {section!r}"
+                model = _section_model(section)
+                if model is None or not isinstance(body, dict):
+                    continue
+                for key in body:
+                    assert key in model.model_fields, \
+                        f"{path.name}: {section}.{key} is not a field of {model.__name__}"
+    assert complete >= 2, f"only {complete} complete policy examples found"
+    assert fragments >= 5, f"only {fragments} policy fragments found"
+
+
+def test_every_documented_suite_file_loads():
+    from pathlib import Path
+
+    import typer
+
+    from evalseal.cli import _FLAT_SUITE_KEYS, _flatten_v2
+
+    checked = 0
+    for path in _markdown_files():
+        for payload in _json_blocks(path.read_text(encoding="utf-8")):
+            if not {"dataset", "evaluator", "scorer", "n_repeats"} & set(payload):
+                continue
+            checked += 1
+            where = f"{path.name}: {sorted(payload)}"
+            if payload.get("version") == 2:
+                try:
+                    _flatten_v2(payload, Path("suite.json"))
+                except typer.BadParameter as exc:      # pragma: no cover - the failure
+                    raise AssertionError(f"{where}\n{exc}") from exc
+            else:
+                assert "version" not in payload, f"{where}: unknown suite version"
+                unknown = set(payload) - _FLAT_SUITE_KEYS
+                assert not unknown, f"{where}: keys no suite file has: {sorted(unknown)}"
+    assert checked >= 3, f"only {checked} suite examples found"
+
+
+def test_every_documented_import_from_evalseal_resolves():
+    """`from evalseal import …` in a code block, with the names it imports."""
+    import importlib
+    import re
+
+    checked = 0
+    for path in _markdown_files():
+        text = path.read_text(encoding="utf-8")
+        for module, names in re.findall(
+                r"^from (evalseal[\w.]*) import ([^\n(]+)$", text, re.MULTILINE):
+            imported = importlib.import_module(module)
+            for name in (n.strip() for n in names.split(",")):
+                if not name:
+                    continue
+                checked += 1
+                assert hasattr(imported, name), \
+                    f"{path.name}: {module} has no {name!r}"
+    assert checked >= 15, f"only {checked} documented symbols found"

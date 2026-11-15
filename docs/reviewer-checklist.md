@@ -39,7 +39,7 @@ not an algorithm that was wrong.
 | `docs/pr-receipt-workflow.md#the-fork-trust-boundary` | A fork can still spin the job. Three mitigations, none a fix. Is that acceptable for your repository? |
 | `regression_budget_policy` default | Permissive, for compatibility. Should the default change? |
 | `importers/base.py` | Deliberately not a framework. One adapter. Is that the right place to stop? |
-| Schema 1.9 (`manifest.imported`) | Adds a field; nine versions still verify. Check the strip-table entry |
+| Schema 1.9 (`manifest.imported`) | Adds a field; ten versions still verify. Check the strip-table entry |
 
 ## Before approving
 

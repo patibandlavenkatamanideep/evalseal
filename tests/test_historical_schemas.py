@@ -42,12 +42,13 @@ from evalseal.adapters.target import LocalCallableTarget
 from evalseal.executor import run_eval
 from evalseal.ledger import (
     _FIELDS_ADDED_IN,
+    SUPPORTED_SCHEMAS,
     _content_hash,
     _drop,
     check_record_hash,
     verify_chain,
 )
-from evalseal.models import RunRecord, SuiteProvenance
+from evalseal.models import SCHEMA_VERSION, RunRecord, SuiteProvenance
 from evalseal.prereg import build_preregistration, check_preregistration
 
 FORGED = "sha256:" + "de" * 32
@@ -93,15 +94,24 @@ def _by_rule(checks):
 # --- what must keep working -----------------------------------------------------------
 
 def test_a_genuine_old_receipt_still_verifies(tmp_path):
-    """The whole point of the strip table. This must not regress."""
-    for version in ("1.1", "1.2", "1.4", "1.5"):
+    """The whole point of the strip table. This must not regress.
+
+    Over **every** supported schema. Four were listed here by hand, so a version added
+    to `SUPPORTED_SCHEMAS` without a strip-table row would have been claimed as
+    verifiable by readiness.md and never verified by anything.
+    """
+    assert len(SUPPORTED_SCHEMAS) >= 10, "the set shrank; that is a compatibility break"
+    for version in SUPPORTED_SCHEMAS:
         record = _sealed_under(version)
         status, sealed = check_record_hash(record)
-        assert status == "legacy", (version, status)
+        # Only today's schema seals every field this build writes; the rest are legacy.
+        expected = "ok" if version == SCHEMA_VERSION else "legacy"
+        assert status == expected, (version, status)
         assert sealed == version
         ok, msg = verify_chain(_as_ledger(tmp_path, record, f"{version}.jsonl"))
         assert ok, msg
-        assert version in msg
+        if version != SCHEMA_VERSION:
+            assert version in msg
 
 
 def test_quarantine_leaves_a_genuine_old_receipt_alone(tmp_path):

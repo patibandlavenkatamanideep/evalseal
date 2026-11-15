@@ -14,14 +14,19 @@ The levels:
 | **Not ready** | present but incomplete, or complete and unproven in a way that matters |
 | **Deliberately absent** | asked for, decided against, with the reason |
 
-Last reviewed at `826ce0d`, against 1446 tests on Linux, macOS and Windows, Python
-3.11–3.13.
+Last reviewed for [PR #27](https://github.com/patibandlavenkatamanideep/evalseal/pull/27),
+against the full suite on the eleven CI lanes: Linux, macOS and Windows, Python
+3.11–3.13. There is no test count or coverage figure here on purpose: this line used to
+carry both, and by the time anyone read it they were a commit behind and ten tests short
+— 1446 quoted against a suite of 1456. A freshness claim that goes stale by itself is
+the failure this page is about, so the counts stay on the CI run, which cannot be out of
+date about itself.
 
 ## Sealing and verification
 
 | capability | level | what the level rests on |
 |---|---|---|
-| Hash chain over records | **Depend on it** | Every record re-hashed under the schema that sealed it; nine schema versions verify. Tamper, break, sibling and unsealed-record cases are each tested |
+| Hash chain over records | **Depend on it** | Every record re-hashed under the schema that sealed it; all **ten supported schema versions** verify end to end, every one of them, not a hand-picked four. Tamper, break, sibling and unsealed-record cases are each tested |
 | Schema compatibility (1.0 … 1.9) | **Depend on it** | The strip table is asserted field by field; a receipt is never rewritten, and a version this build does not know is refused rather than guessed at |
 | Artifact binding (`verify --artifacts`) | **Depend on it** | Dataset, suite, cassette snapshot and imported export. Edit any of them and verification exits 1, with the chain still verifying separately |
 | Ed25519 signing (`keygen`, `sign`) | **Depend on it** | Round trip tested; key creation is owner-only, exclusive and symlink-refusing, with a descriptor-leak test on the failure path |
@@ -46,7 +51,7 @@ Last reviewed at `826ce0d`, against 1446 tests on Linux, macOS and Windows, Pyth
 
 | capability | level | what the level rests on |
 |---|---|---|
-| Paired comparison (`diff`) | **Depend on it** | Exact McNemar with integer arithmetic at any count, cluster bootstrap over cases, verdict never "no difference". An independent oracle checks the p-value for every count up to 13 each way |
+| Paired comparison (`diff`) | **Depend on it** | Exact McNemar with integer arithmetic at any count, cluster bootstrap over cases, verdict never "no difference". An independent oracle checks the p-value exhaustively, for every discordant pair up to 13 each way |
 | Interval labelling | **Depend on it** | Derived from `alpha`; `ci95` survives as a compatibility alias carrying the same numbers |
 | Regression budget | **Use with the caveat** | Three states are named. **The default mode passes on `insufficient_evidence`** — it says so in the detail, and `require_evidence_within_budget` asks the other question. A repository that never sets it keeps the permissive reading |
 | Drift attribution (`drift`) | **Use with the caveat** | A cause is named only on the grounds in [metrics.md §10](metrics.md), and `cannot_isolate` is a first-class answer. It can only see what the receipt records: a proxy that rewrites responses without changing a recorded field still reads as `judge_variance` |

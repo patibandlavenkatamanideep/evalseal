@@ -370,3 +370,151 @@ def test_the_reviewer_checklist_is_short_enough_to_finish():
     text = REVIEWER.read_text(encoding="utf-8")
     assert len(text.splitlines()) < 100, "a checklist nobody finishes is unused"
     assert text.count("- [ ]") <= 6
+
+
+# --- the counts the delivery documents quote ------------------------------------------
+#
+# Each of these was wrong or unbacked when it was written. A count in prose has to be
+# derived from the thing it counts, or it is a number maintained by remembering to.
+
+QUICKSTART = (DOCS.parent / "examples" / "integrations" / "promptfoo" / "README.md")
+RESULTS = DOCS.parent / "examples" / "gsm8k_compare" / "RESULTS.md"
+
+_WORDS = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven",
+          8: "eight", 9: "nine", 10: "ten", 11: "eleven", 12: "twelve"}
+
+
+def _flat(text: str) -> str:
+    """Whitespace-insensitive, so a wrapped line and a padded column still match."""
+    return " ".join(text.split())
+
+
+def _fence(text: str, containing: str) -> str:
+    """The fenced block of a markdown page that holds `containing`, without its tag."""
+    blocks = text.split("```")[1::2]
+    found = [b for b in blocks if containing in b]
+    assert len(found) == 1, f"{containing!r} is in {len(found)} fenced blocks, want 1"
+    head, _, rest = found[0].partition("\n")
+    return rest if head.strip().isalpha() else found[0]
+
+
+def test_the_schema_count_in_the_delivery_docs_is_the_real_count():
+    """It said "nine" while ten were supported, in two documents."""
+    word = _WORDS[len(SUPPORTED_SCHEMAS)]
+    assert f"{word} supported schema versions" in _text(READINESS)
+    assert f"{word} versions still verify" in _text(REVIEWER)
+    first, last = SUPPORTED_SCHEMAS[0], SUPPORTED_SCHEMAS[-1]
+    assert f"({first} … {last})" in _text(READINESS), "the range drifted from the set"
+
+
+def test_the_documented_oracle_sweep_is_the_sweep_that_runs():
+    """readiness.md claimed an exhaustive cross-check; six pairs were checked."""
+    from test_paired import ORACLE_LIMIT
+
+    assert f"up to {ORACLE_LIMIT} each way" in _text(READINESS)
+    assert "exhaustively" in _text(READINESS)
+
+
+def test_the_quoted_ci_lane_count_is_what_the_matrix_expands_to():
+    import yaml
+
+    workflow = yaml.safe_load(
+        (DOCS.parent / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))
+    lanes = 0
+    for job in workflow["jobs"].values():
+        matrix = job.get("strategy", {}).get("matrix", {})
+        axes = [v for k, v in matrix.items()
+                if k not in ("include", "exclude") and isinstance(v, list)]
+        combos = 1
+        for axis in axes:
+            combos *= len(axis)
+        lanes += (combos if axes else 1) + len(matrix.get("include", []))
+    word = _WORDS[lanes]
+    assert f"the {word} CI lanes" in _text(READINESS), lanes
+    assert f"{word} lanes" in _text(REVIEWER), lanes
+
+    # The same line names the platforms and the Python range. Drop 3.11 from the matrix
+    # and the page would go on claiming it.
+    pythons, oses = set(), set()
+    for job in workflow["jobs"].values():
+        matrix = job.get("strategy", {}).get("matrix", {})
+        entries = [matrix, *matrix.get("include", [])]
+        for entry in entries:
+            if isinstance(entry.get("python-version"), list):
+                pythons.update(entry["python-version"])
+            elif isinstance(entry.get("python-version"), str):
+                pythons.add(entry["python-version"])
+            value = entry.get("os")
+            oses.update(value if isinstance(value, list) else [value] if value else [])
+    low, high = min(pythons, key=_as_version), max(pythons, key=_as_version)
+    assert f"Python {low}\u2013{high}" in _flat(_text(READINESS)), sorted(pythons)
+    names = {"ubuntu": "Linux", "macos": "macOS", "windows": "Windows"}
+    for runner_os in oses:
+        name = names[runner_os.split("-")[0]]
+        assert name in _text(READINESS), f"{runner_os} is in the matrix, not on the page"
+
+
+def _as_version(text: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in text.split("."))
+
+
+def test_the_regrade_figure_is_the_same_on_both_pages():
+    """The release note quotes 49; RESULTS.md splits it 12 and 37."""
+    results = _flat(_text(RESULTS))
+    assert "**49 of those replies are now read differently**: 12 of flash's and 37 of "\
+           "gemma's" in results
+    assert "49 are read differently" in _flat(_text(RELEASE_NOTES))
+
+
+def test_the_quickstart_transcript_is_what_the_commands_print(tmp_path, monkeypatch):
+    """The page a second person follows, run as written.
+
+    It quoted `Chain intact: 2 record(s)` from the gate, which the four commands on the
+    page cannot produce - the gate appends nothing, so the ledger holds one record.
+    """
+    import json
+    import shutil
+
+    from typer.testing import CliRunner
+
+    from evalseal.cli import app
+
+    page = _text(QUICKSTART)
+    export = (DOCS.parent / "tests" / "fixtures" / "importers" / "promptfoo"
+              / "arithmetic-export.json")
+    monkeypatch.chdir(tmp_path)
+    shutil.copy(export, tmp_path / "your-export.json")
+    runner = CliRunner()
+
+    # 1. Import.
+    result = runner.invoke(app, ["import", "your-export.json",
+                                 "--ledger", ".evalseal/promptfoo.jsonl"])
+    assert result.exit_code == 0, result.output
+    for line in _fence(page, "Imported promptfoo").strip().splitlines():
+        assert _flat(line) in _flat(result.output), line
+
+    # 3. Verify, clean and then tampered.
+    ok = runner.invoke(app, ["verify", "--ledger", ".evalseal/promptfoo.jsonl",
+                             "--artifacts"])
+    assert ok.exit_code == 0, ok.output
+    assert _flat(_fence(page, "matches the sealed digest")) in _flat(ok.output)
+
+    export_file = tmp_path / "your-export.json"
+    payload = json.loads(export_file.read_text(encoding="utf-8"))
+    payload["results"]["results"][0]["score"] = 0.5
+    export_file.write_text(json.dumps(payload), encoding="utf-8")
+    changed = runner.invoke(app, ["verify", "--ledger", ".evalseal/promptfoo.jsonl",
+                                  "--artifacts"])
+    assert changed.exit_code == 1, changed.output
+    assert _flat(_fence(page, "does not match the digest")) in _flat(changed.output)
+    chain_only = runner.invoke(app, ["verify", "--ledger", ".evalseal/promptfoo.jsonl"])
+    assert chain_only.exit_code == 0, "the page says the chain still verifies"
+
+    # 4. Gate, with the policy the page quotes.
+    (tmp_path / "policy.json").write_text(_fence(page, '"version": 1'),
+                                          encoding="utf-8")
+    gate = runner.invoke(app, ["gate", "--ledger", ".evalseal/promptfoo.jsonl",
+                               "--policy", "policy.json"])
+    assert gate.exit_code == 3, gate.output
+    for line in _fence(page, "run.verify_ledger").strip().splitlines():
+        assert _flat(line) in _flat(gate.output), line

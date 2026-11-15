@@ -37,6 +37,8 @@ a number pasted into a pull request description, and much less than a receipt fr
 evalseal import your-export.json --ledger .evalseal/promptfoo.jsonl
 ```
 
+The tail of the output — the per-case table and the import warnings come first:
+
 ```
 Imported promptfoo 0.125.1: 5 case(s), 15 observation(s), mean 0.600
 source sha256:8fa9e5f632bb008646fe... (61052 bytes) -> report.json
@@ -123,7 +125,7 @@ With a policy that asks about gradeability:
 ```
 
 ```
-ok   run.verify_ledger: Chain intact: 2 record(s).
+ok   run.verify_ledger: Chain intact: 1 record(s).
 ok   run.min_score: mean score 0.600 vs floor 0.500 over 5 case(s), 15 repeat(s);
      3 repeat(s) were not gradeable and scored 0.0, so this floor is being applied
      to a partly ungraded run

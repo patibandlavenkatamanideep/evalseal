@@ -68,7 +68,7 @@ The one deliberate exception is **`drift.max_score_regression` in its default mo
 which passes on `insufficient_evidence`. That is not a skip — the check ran and says in
 words that nothing was established — and `regression_budget_policy:
 require_evidence_within_budget` asks the other question. See
-[statistical-contract.md](statistical-contract.md) §4.
+[statistical-contract.md §4](statistical-contract.md#4-the-decision-rules).
 
 ## What a reviewer should read, in order
 

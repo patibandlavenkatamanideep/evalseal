@@ -586,3 +586,50 @@ def test_the_intervals_the_readme_quotes_are_the_ones_wilson_ci_returns():
         assert f"[{low:.2f}, {high:.2f}]" in readme, f"{k}/{n}"
     assert f"{min_discordant_items(0.05)}" == "6"
     assert "six items must move in the same direction" in " ".join(readme.split())
+
+
+# --- section numbers one page cites in another ----------------------------------------
+#
+# `§7` inside statistical-contract.md meant metrics.md's §7 ("change in majority
+# verdicts") while this page's own §7 is "What none of this supports". Renumbering
+# either page silently moved every such reference.
+
+#: (page, section number) -> a phrase that must be in that section's heading.
+_CITED_SECTIONS = {
+    ("metrics.md", 6): "difference in mean score",
+    ("metrics.md", 7): "change in majority verdicts",
+    ("metrics.md", 8): "unscorable observations",
+    ("metrics.md", 10): "comparability",
+    ("metrics.md", 11): "the supported answer format",
+    ("metrics.md", 12): "independence of observations",
+    ("statistical-contract.md", 4): "the decision rules",
+}
+
+
+def test_every_section_number_another_page_cites_is_still_that_section():
+    import re
+
+    for (name, number), subject in _CITED_SECTIONS.items():
+        text = _text(DOCS / name)
+        headings = re.findall(rf"^#{{1,6}}\s+{number}\.\s+(.*)$", text, re.MULTILINE)
+        assert len(headings) == 1, f"{name} has {len(headings)} sections numbered {number}"
+        assert subject in headings[0].lower(), \
+            f"{name} §{number} is now {headings[0]!r}, not {subject!r}"
+
+
+def test_a_section_reference_says_which_document_it_is_in():
+    """Only where the ambiguity bites: a page that has its own §6 and §7."""
+    import re
+
+    for page in (STATISTICAL, VERIFICATION, READINESS, REVIEWER):
+        text = _text(page)
+        links = [(m.start(), m.end(), m.group(2))
+                 for m in re.finditer(r"\[([^\]]*)\]\(([^)]*)\)", text)]
+        for match in re.finditer(r"§(\d+)", text):
+            before = text[max(0, match.start() - 24):match.start()]
+            inside_link_to_a_page = any(
+                start <= match.start() < end and ".md" in target
+                for start, end, target in links)
+            assert ".md" in before or inside_link_to_a_page, (
+                f"{page.name} cites §{match.group(1)} without saying which document: "
+                f"...{text[max(0, match.start() - 40):match.end() + 20]}...")

@@ -9,7 +9,7 @@ name which one it acted on.**
 
 ## 1. The estimands
 
-| | §6 — difference in mean score | §7 — change in majority verdicts |
+| | metrics.md §6 — difference in mean score | metrics.md §7 — change in majority verdicts |
 |---|---|---|
 | estimand | the mean over paired cases of (after case mean − before case mean) | the difference between the number of cases that crossed pass→fail and fail→pass |
 | unit | one paired case, carrying all its repeats | one paired case, reduced to one verdict per run |
@@ -19,8 +19,9 @@ name which one it acted on.**
 | blind to | a change that moves a few cases a long way and the average barely at all | a shift that lowers every case's pass rate without crossing 0.5 |
 
 **They are not two views of one thing.** A change that lowers every case's pass rate from
-0.90 to 0.85 moves §6 by 0.05 and flips almost no majorities in §7. Running *more*
-repeats makes §7 less able to see it, because extra repeats sharpen each case toward its
+0.90 to 0.85 moves the mean-score difference by 0.05 and flips almost no
+majorities. Running *more* repeats makes the majority-verdict test less able to
+see it, because extra repeats sharpen each case toward its
 own majority and remove the discordance the test feeds on.
 
 `PairedComparison.mean_moved_without_majorities` names exactly that disagreement, and
@@ -109,8 +110,8 @@ repeats. `evalseal power` prints this number first, for that reason.
 
 ### What `power` is the power for
 
-The paired majority-verdict test (§7) and nothing else. It is **not** the power to detect
-a change in mean score (§6), and the two differ in the direction that matters. A
+The paired majority-verdict test and nothing else. It is **not** the power to detect
+a change in mean score, and the two differ in the direction that matters. A
 continuous-scored receipt is refused rather than answered, because `diff` would test it
 with a permutation test that has a different power curve.
 

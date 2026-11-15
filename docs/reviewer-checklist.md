@@ -22,7 +22,7 @@ not an algorithm that was wrong.
 
 - **A number without a denominator.** "20% ungraded" of what?
 - **A cause named from two receipts.** `drift.kind` may only name one on the grounds in
-  metrics.md §10. If you can construct a case where it names the wrong one, that is a
+  [metrics.md §10](metrics.md#10-comparability-diffcomparable-driftkind). If you can construct a case where it names the wrong one, that is a
   bug.
 - **A check that passes when it could not run.** The one deliberate exception is
   `drift.max_score_regression` in its default mode, which says so in words.

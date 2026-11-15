@@ -101,6 +101,19 @@ older version still verifies.
 
 ### Fixed
 
+- **The minimal example workflow floated on action tags three majors old.**
+  `docs/github-action-example.yml` used `actions/checkout@v4`,
+  `actions/setup-python@v5` and `actions/upload-artifact@v4` while this repository runs
+  v7 of all three pinned by digest, and installed an unpinned `evalseal[yaml]` beside a
+  page that pins the version and says why. A copied workflow decides what a pull request
+  check means, so a tag that can move is the wrong default to hand someone. Both example
+  workflows are now pinned by digest with the version in a comment, and
+  `docs/pr-receipt-workflow.yml`'s `setup-python` pin — still on v7.0.0 after
+  Dependabot moved CI to v7.1.0 — is the one CI runs. Two tests hold it: every `uses:`
+  in a shipped example is a digest, and an example may not recommend a different major
+  than this repository runs. Not the exact digest, so a patch bump to our own CI does
+  not fail the suite.
+
 - **Two documented commands that do not work as written.**
   `docs/fingerprint-schemes.md` told a reader to call `diff` with `--before` and
   `--after`; it takes two positional arguments, so the line as printed exits with

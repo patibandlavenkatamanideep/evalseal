@@ -655,9 +655,12 @@ def test_every_documented_cli_flag_exists():
     argument(s)". `evalseal import --provenance` was in integrations.md, left over from
     a design that was not what shipped.
 
-    Scope: anything written as a runnable `evalseal <command> … --flag`, in any markdown
-    file in the repository, inside a code fence or not. A flag that does not exist yet
-    does not belong in a command line — describe it in prose instead.
+    Scope: anything written as a runnable `evalseal <command> … --flag` in any markdown
+    file, workflow or shell script in the repository, inside a code fence or not. A flag
+    that does not exist yet does not belong in a command line — prose can describe it.
+
+    The first version of this scan read `*.md` only, which is how the two example
+    workflows went unchecked while the page beside them was checked line by line.
     """
     import re
 
@@ -676,7 +679,8 @@ def test_every_documented_cli_flag_exists():
     assert len(known) >= 16, known.keys()
 
     root = DOCS.parent
-    files = [p for p in root.rglob("*.md")
+    files = [p for pattern in ("*.md", "*.yml", "*.yaml", "*.sh")
+             for p in root.rglob(pattern)
              if not {".git", "node_modules", ".venv", "build", "dist"} & set(p.parts)]
     unknown, checked = [], 0
     for path in files:

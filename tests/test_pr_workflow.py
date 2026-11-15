@@ -518,3 +518,59 @@ def test_the_fork_cannot_reach_a_secret_or_write_anything():
 
 def _workflow(path: Path) -> dict:
     return yaml.safe_load(path.read_text(encoding="utf-8"))
+
+
+# --- the other workflow this project ships --------------------------------------------
+
+#: Both files a reader is told to copy. `github-action-example.yml` floated on
+#: `@v4`/`@v5` - three majors behind what this repository runs - while the page beside it
+#: pinned every step by digest and explained why.
+EXAMPLE_WORKFLOWS = (
+    REPO / "docs" / "pr-receipt-workflow.yml",
+    REPO / "docs" / "github-action-example.yml",
+)
+
+_USES = re.compile(
+    r"uses:\s*(?P<action>[\w.\-]+/[\w.\-]+)@(?P<ref>\S+)"
+    r"(?:\s*#\s*(?P<version>v?\d[\w.\-]*))?")
+
+
+def _pinned_actions(path: Path) -> list[tuple[str, str, str | None]]:
+    text = path.read_text(encoding="utf-8")
+    return [(m.group("action"), m.group("ref"), m.group("version"))
+            for line in text.splitlines()
+            for m in [_USES.search(line)] if m]
+
+
+@pytest.mark.parametrize("path", EXAMPLE_WORKFLOWS, ids=lambda p: p.name)
+def test_every_shipped_example_workflow_is_pinned_by_digest(path):
+    """A copied workflow decides what a pull request check means. A tag can move."""
+    actions = _pinned_actions(path)
+    assert actions, f"{path.name}: no `uses:` steps found; the parser has drifted"
+    for action, ref, version in actions:
+        assert len(ref) == 40 and all(c in "0123456789abcdef" for c in ref), \
+            f"{path.name}: {action}@{ref} is not a digest"
+        assert version, f"{path.name}: {action} is pinned with no version in a comment"
+
+
+def test_an_example_recommends_the_action_major_this_repository_runs():
+    """Not the exact digest: a patch bump to our own CI should not fail the suite.
+
+    A major behind is a different matter - `upload-artifact@v4` against our v7 is the
+    kind of gap that accumulates for a year because nothing reads the example.
+    """
+    ours: dict[str, set[str]] = {}
+    for workflow in sorted((REPO / ".github" / "workflows").glob("*.yml")):
+        for action, _, version in _pinned_actions(workflow):
+            if version:
+                ours.setdefault(action, set()).add(version.lstrip("v").split(".")[0])
+    assert "actions/checkout" in ours, ours.keys()
+
+    for path in EXAMPLE_WORKFLOWS:
+        for action, _, version in _pinned_actions(path):
+            if action not in ours or not version:
+                continue
+            major = version.lstrip("v").split(".")[0]
+            assert major in ours[action], (
+                f"{path.name} recommends {action} v{major}; this repository runs "
+                f"v{'/v'.join(sorted(ours[action]))}")

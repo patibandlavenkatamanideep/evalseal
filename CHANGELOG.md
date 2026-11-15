@@ -101,6 +101,36 @@ older version still verifies.
 
 ### Fixed
 
+- **Four claims in the delivery documents the evidence did not support.**
+  readiness.md and reviewer-checklist.md said **nine** schema versions verify where
+  `SUPPORTED_SCHEMAS` holds ten (1.0 … 1.9) — and the test behind that claim looped over
+  four hand-listed versions, so a version added without a strip-table row would have
+  been advertised as verifiable and verified by nothing. readiness.md called the McNemar
+  cross-check exhaustive "for every count up to 13 each way" while six hand-picked pairs
+  of the 195 were checked; the closed form is correct on all 195, so the claim outran its
+  evidence rather than hiding a bug. Its "Last reviewed at `826ce0d`, against 1446 tests"
+  line was a commit behind and ten tests short. Both tests now check what the pages say,
+  and the counts are derived in `test_docs_contracts.py` rather than remembered.
+
+- **The promptfoo quickstart showed a transcript its own commands cannot produce.**
+  Its gate step printed `Chain intact: 2 record(s)`; `evalseal gate` appends nothing, so
+  the four commands on that page leave one record in the ledger. On the page a second
+  person is told to follow. The whole transcript — import, verify, tamper, verify again,
+  chain-only, then gate with the policy the page quotes — is now re-run by a test and
+  compared line by line.
+
+- **`statistical-contract.md` cited §6 and §7 meaning another document's sections.**
+  They are metrics.md's "difference in mean score" and "change in majority verdicts",
+  while this page's own §6 and §7 are "Independence" and "What none of this supports" —
+  so a reader who followed the number landed on the section saying the tool establishes
+  nothing of the sort. Every cross-page section number now names its document, and three
+  links that carried a section number to a page top land on the section.
+
+- **No anchor in the repository had ever been resolved.** The link test captured
+  `](page.md#fragment)` and resolved only `page.md`, so a renamed heading left a link
+  that passed. All 44 markdown files and 15 anchored links are swept now, with
+  github-slugger's rule; none were broken, which is worth stating rather than implying.
+
 - **The cassette lock never worked on Windows.** `fcntl.flock` locks the whole file;
   `msvcrt.locking` locks from the **current file position**, and the lock file was
   opened in append mode — so the second writer locked a byte past the first writer's

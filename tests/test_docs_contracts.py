@@ -548,6 +548,18 @@ def _heading_slugs(text: str) -> set[str]:
     return slugs
 
 
+def _prose(text: str) -> str:
+    """Markdown with code removed. A link inside a code span is not a link.
+
+    Documentation about links has to be able to quote link syntax; the CHANGELOG
+    entry for this very test does.
+    """
+    import re
+
+    without_fences = re.sub(r"```.*?```", "", text, flags=re.DOTALL)
+    return re.sub(r"`[^`\n]*`", "", without_fences)
+
+
 def test_every_anchor_in_every_markdown_file_names_a_real_heading():
     import re
 
@@ -559,7 +571,7 @@ def test_every_anchor_in_every_markdown_file_names_a_real_heading():
     slugs = {p.resolve(): _heading_slugs(p.read_text(encoding="utf-8")) for p in files}
     checked, broken = 0, []
     for path in files:
-        text = path.read_text(encoding="utf-8")
+        text = _prose(path.read_text(encoding="utf-8"))
         for target, anchor in re.findall(r"\]\(([^)#:\s]*\.md)#([^)\s]+)\)", text):
             checked += 1
             destination = (path.parent / target).resolve()

@@ -518,3 +518,71 @@ def test_the_quickstart_transcript_is_what_the_commands_print(tmp_path, monkeypa
     assert gate.exit_code == 3, gate.output
     for line in _fence(page, "run.verify_ledger").strip().splitlines():
         assert _flat(line) in _flat(gate.output), line
+
+
+# --- the fragments those links carry --------------------------------------------------
+#
+# `test_every_relative_link_resolves` throws the `#fragment` away before resolving, so
+# no anchor in this repository had ever been checked. Two of them are where the reviewer
+# checklist sends a reader: the fork trust boundary and the upgrade notes.
+
+def _heading_slugs(text: str) -> set[str]:
+    """github-slugger's rule: lowercase, keep word characters, hyphen and space.
+
+    Repeated headings get `-1`, `-2`, as GitHub does, so a page with two "## Limits"
+    sections resolves both.
+    """
+    import re
+
+    slugs: set[str] = set()
+    seen: dict[str, int] = {}
+    for line in text.splitlines():
+        match = re.match(r"^(#{1,6})\s+(.*)$", line)
+        if not match:
+            continue
+        heading = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", match.group(2).strip().lower())
+        base = re.sub(r"[^\w\- ]", "", heading, flags=re.UNICODE).replace(" ", "-")
+        count = seen.get(base, 0)
+        slugs.add(base if count == 0 else f"{base}-{count}")
+        seen[base] = count + 1
+    return slugs
+
+
+def test_every_anchor_in_every_markdown_file_names_a_real_heading():
+    import re
+
+    root = DOCS.parent
+    files = [p for p in root.rglob("*.md")
+             if not {".git", "node_modules", ".venv", "build", "dist"} & set(p.parts)]
+    assert len(files) > 30, "the sweep stopped finding the documentation"
+
+    slugs = {p.resolve(): _heading_slugs(p.read_text(encoding="utf-8")) for p in files}
+    checked, broken = 0, []
+    for path in files:
+        text = path.read_text(encoding="utf-8")
+        for target, anchor in re.findall(r"\]\(([^)#:\s]*\.md)#([^)\s]+)\)", text):
+            checked += 1
+            destination = (path.parent / target).resolve()
+            if not destination.is_file():
+                broken.append(f"{path.relative_to(root)} -> {target}#{anchor} (no file)")
+            elif anchor not in slugs[destination]:
+                broken.append(f"{path.relative_to(root)} -> {target}#{anchor}")
+        for anchor in re.findall(r"\]\(#([^)\s]+)\)", text):
+            checked += 1
+            if anchor not in slugs[path.resolve()]:
+                broken.append(f"{path.relative_to(root)} -> #{anchor} (same file)")
+
+    assert not broken, "anchors that go nowhere:\n  " + "\n  ".join(broken)
+    assert checked >= 15, f"only {checked} anchored links found; the regex has drifted"
+
+
+# --- the front page quotes intervals too ----------------------------------------------
+
+def test_the_intervals_the_readme_quotes_are_the_ones_wilson_ci_returns():
+    """README.md is where most readers meet these numbers; `alpha` decides them."""
+    readme = (DOCS.parent / "README.md").read_text(encoding="utf-8")
+    for k, n in [(5, 5), (4, 5), (3, 5), (18, 20)]:
+        low, high = wilson_ci(k, n)
+        assert f"[{low:.2f}, {high:.2f}]" in readme, f"{k}/{n}"
+    assert f"{min_discordant_items(0.05)}" == "6"
+    assert "six items must move in the same direction" in " ".join(readme.split())

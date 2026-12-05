@@ -115,11 +115,35 @@ def test_an_unknown_backend_is_unsupported_not_verified(sealed):
 
 
 def test_a_proof_that_is_not_an_object_is_unsupported(sealed):
-    """`["no"]` satisfied the clause on the baseline."""
+    """`["no"]` reached the clause on the baseline without being readable."""
     anchor = _anchor(sealed, ["no"])
     checks = _check(sealed, anchor)
     assert not checks[CLAUSE].passed
     assert _evidence(anchor).state == "unsupported"
+
+
+@pytest.mark.parametrize("proofs", [["no"], [42], [None], "yes", {"backend": "local"}])
+def test_an_unreadable_proof_is_named_rather_than_raised(sealed, proofs):
+    """`verify_anchor` reads the same field, and this path was never hardened.
+
+    The clause above refuses `["no"]`. The anchor check beside it called `.get` on every
+    entry, so `evalseal gate --prereg … --anchor` on that same anchor ended in
+
+        AttributeError: 'str' object has no attribute 'get'
+
+    with a traceback where the verdict belongs - on the released 2.2.0, on `main`, and
+    on this branch until now. It exited non-zero, so nothing was waved through; what was
+    missing is the line naming the entry nobody could read. A bare string in that field
+    was the worse case: iterating it would have read one character per proof.
+    """
+    from evalseal.anchor import verify_anchor
+
+    record, _, ledger = sealed
+    checks = verify_anchor(_anchor(sealed, proofs), record, ledger=ledger)
+    external = [c for c in checks if c.name.startswith("external proof")]
+    assert external, [c.name for c in checks]
+    assert not any(c.passed for c in external), external
+    assert all(c.detail for c in external)
 
 
 def test_no_proofs_at_all_is_missing(sealed):

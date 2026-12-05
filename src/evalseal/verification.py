@@ -267,10 +267,15 @@ def verify_receipt_signature(
 #                                          "no external party attested this"
 #   [{}]                                   an empty object
 #   [{"backend": "notarius-maximus"}]      a backend that does not exist
-#   ["no"]                                 the string "no"
+#   ["no"]                                 the string "no" - which did not pass: it
+#                                          reached `proof.get` in `verify_anchor` and
+#                                          left an AttributeError traceback instead of
+#                                          a verdict. Failing closed by accident is not
+#                                          the same as refusing, so that path now names
+#                                          the entry it cannot read
 #
-# Only a completely empty list failed. Any producer could satisfy the requirement by
-# writing one character into their own anchor.
+# Only a completely empty list failed on its own terms. Any producer could satisfy the
+# requirement by writing one character into their own anchor.
 #
 # Reading the backend's `check()` instead would not have fixed it: that returns
 # `(True, ...)` for an imprint-only token too, because it answers "could this be

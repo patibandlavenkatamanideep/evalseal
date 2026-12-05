@@ -566,12 +566,30 @@ def verify_anchor(
         required=False))
 
     proofs = anchor.get("external_proofs") or []
-    if not proofs:
+    # An anchor is a file; `external_proofs` holds whatever was written into it. This
+    # loop used to call `.get` on every entry, so `"external_proofs": ["no"]` left a
+    # traceback and `AttributeError: 'str' object has no attribute 'get'` where a
+    # verdict belongs, and a string here would be iterated one character at a time.
+    # It failed closed, which is the only reason it was not worse. A proof that cannot
+    # be read is reported as one that cannot be read.
+    if not isinstance(proofs, list):
+        checks.append(AnchorCheck(
+            "external proof", False,
+            f"not checked: `external_proofs` is {type(proofs).__name__}, not a list of "
+            "proof objects, so nothing in it can be verified"))
+        proofs = []
+    elif not proofs:
         checks.append(AnchorCheck(
             "external proof", True,
             "none: this is a local anchor, so nothing here establishes when it was made",
             required=False))
     for proof in proofs:
+        if not isinstance(proof, dict):
+            checks.append(AnchorCheck(
+                "external proof (unreadable)", False,
+                f"not checked: {proof!r} is not a proof object. An entry nothing can "
+                "read is not external evidence"))
+            continue
         name = proof.get("backend", "?")
         try:
             backend = get_backend(name)

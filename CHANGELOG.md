@@ -101,6 +101,17 @@ older version still verifies.
 
 ### Fixed
 
+- **An unreadable external proof left a traceback where a verdict belongs.**
+  `verify_anchor` called `.get` on every entry of the anchor's `external_proofs`, so an
+  anchor carrying `["no"]` - or `[42]`, or `[null]`, or a bare string, which would have
+  been read one character per proof - ended `evalseal gate --prereg … --anchor` in
+  *AttributeError: 'str' object has no attribute 'get'*. The same line is in the
+  released 2.2.0 and on `main`. It exits non-zero, so nothing was waved through; what
+  was missing is the sentence naming the entry that could not be read, on the one clause
+  that rests on somebody other than the producer. Each unreadable entry is now a named,
+  failed check. The note in `verification.py` that listed `["no"]` among the payloads
+  that *passed* on the baseline is corrected too: it raised.
+
 - **Nothing had ever run the front page's transcript.** `README.md`'s quickstart shows
   eight lines of an output that is forty-eight, and says nothing about the forty it
   leaves out - on the block most readers meet first. Abridging it is right; presenting

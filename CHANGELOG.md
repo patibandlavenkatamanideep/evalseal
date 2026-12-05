@@ -101,6 +101,14 @@ older version still verifies.
 
 ### Fixed
 
+- **Nothing had ever run the front page's transcript.** `README.md`'s quickstart shows
+  eight lines of an output that is forty-eight, and says nothing about the forty it
+  leaves out - on the block most readers meet first. Abridging it is right; presenting
+  the abridgement as the output is not. The three commands now run from a clean
+  directory in the suite: every line the page quotes has to appear in what they print,
+  and a command that prints more lines than the page shows requires the page to say it
+  is excerpted. The note is there now, and names what was cut.
+
 - **Step 2 of the promptfoo quickstart was never checked, and its output was not what
   `evalseal report` prints.** The check written to pin that page covers steps 1, 3 and
   4; step 2 was skipped, and the block under it had the wrong bullet character, was two

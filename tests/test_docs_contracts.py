@@ -378,6 +378,7 @@ def test_the_reviewer_checklist_is_short_enough_to_finish():
 # derived from the thing it counts, or it is a number maintained by remembering to.
 
 QUICKSTART = (DOCS.parent / "examples" / "integrations" / "promptfoo" / "README.md")
+FRONT_PAGE = DOCS.parent / "README.md"
 RESULTS = DOCS.parent / "examples" / "gsm8k_compare" / "RESULTS.md"
 
 _WORDS = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven",
@@ -551,6 +552,67 @@ def test_the_quickstart_transcript_is_what_the_commands_print(tmp_path, monkeypa
     assert gate.exit_code == 3, gate.output
     for line in _fence(page, "run.verify_ledger").strip().splitlines():
         assert _flat(line) in _flat(gate.output), line
+
+
+def _console_steps(block: str) -> list[tuple[list[str], list[str]]]:
+    """A `console` fence read back as the steps it shows: argv, and the lines under it.
+
+    A line beginning `$ ` is a command; everything up to the next one is what the page
+    says that command prints.
+    """
+    import shlex
+
+    steps: list[tuple[list[str], list[str]]] = []
+    for line in block.splitlines():
+        if line.startswith("$ "):
+            argv = shlex.split(line[2:])
+            assert argv[0] == "evalseal", line
+            steps.append((argv[1:], []))
+        elif line.strip() and steps:
+            steps[-1][1].append(line)
+    return steps
+
+
+def test_the_front_page_quickstart_prints_what_the_front_page_says(tmp_path,
+                                                                   monkeypatch):
+    """README.md's three commands, run from a clean directory as the page says to.
+
+    This is the transcript most people meet first, and until now nothing ran it. The
+    page is allowed to abridge - the full `run` output is a screenful - but then it has
+    to say so, because a block that shows four lines of a forty-line output and does not
+    mention it is a claim about what the command prints.
+    """
+    import shutil
+
+    from typer.testing import CliRunner
+
+    from evalseal.cli import app
+
+    page = _text(FRONT_PAGE)
+    root = DOCS.parent
+    shutil.copytree(root / "examples" / "borderline_judge",
+                    tmp_path / "examples" / "borderline_judge")
+    (tmp_path / "tests" / "cassettes").mkdir(parents=True)
+    shutil.copy(root / "tests" / "cassettes" / "run.json",
+                tmp_path / "tests" / "cassettes" / "run.json")
+    monkeypatch.chdir(tmp_path)
+    runner = CliRunner()
+
+    steps = _console_steps(_fence(page, "$ evalseal verify"))
+    assert [argv[0] for argv, _ in steps] == ["run", "verify", "gate"], steps
+    for argv, quoted in steps:
+        result = runner.invoke(app, argv)
+        assert result.exit_code in (0, 3), (argv, result.exit_code, result.output)
+        for line in quoted:
+            assert _flat(line) in _flat(result.output), (argv, line)
+        printed = [line for line in result.output.splitlines() if line.strip()]
+        if len(printed) > len(quoted):
+            # Said once, under the block, for whichever commands print more than the
+            # page shows. `gate` prints one line today and a rule per check after the
+            # ledger rules land, so this cannot be hard-coded per command.
+            assert "excerpted" in page, (
+                f"`evalseal {' '.join(argv)}` prints {len(printed)} lines where the "
+                f"page shows {len(quoted)}, and the page does not say it is excerpted")
 
 
 # --- the fragments those links carry --------------------------------------------------

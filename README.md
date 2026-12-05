@@ -139,6 +139,9 @@ $ evalseal gate --min-score 0.85 --max-flip-rate 0.10
 FAIL 5 case(s) exceed --max-flip-rate 0.10 (worst: b01 at 40%)
 ```
 
+That transcript is excerpted. `run` also prints the provenance header, the provenance
+warnings and a row for every case, and exits `3` here because five cases are unstable.
+
 Exit codes: `0` passed, `3` a gate or stability policy failed, `1` the tool failed.
 For pull requests, [docs/pr-receipt-workflow.md](docs/pr-receipt-workflow.md) is a
 copy-pasteable workflow that replays a cassette with no key, verifies, gates against a

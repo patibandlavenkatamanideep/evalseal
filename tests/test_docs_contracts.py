@@ -358,6 +358,25 @@ def test_the_release_notes_are_marked_as_a_draft_and_the_version_is_unchanged():
     assert "still reports `2.2.0`" in text
 
 
+def test_the_quickstart_says_the_importer_is_not_in_the_published_release():
+    """`pip install evalseal` gets 2.2.0, which has no `import` command.
+
+    The promptfoo page is the one a second person is handed, and its pilot checklist
+    used to open with "pip install evalseal in a fresh virtual environment". Following
+    that, the page's own first command answers *No such command 'import'*. The label
+    stays until the version that ships the importer is the declared one.
+    """
+    import tomllib
+
+    project = tomllib.loads(
+        (DOCS.parent / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    assert project["version"] == "2.2.0", \
+        "the version moved: say which release has the importer, or drop the label"
+    page = _flat(_text(QUICKSTART))
+    assert "`evalseal import` is not in a release yet" in page
+    assert "the published package is **2.2.0**" in page.lower()
+
+
 def test_the_release_notes_lead_with_the_two_upgrade_consequences():
     text = " ".join(RELEASE_NOTES.read_text(encoding="utf-8").split())
     assert "scores from `answer_match` may change" in text

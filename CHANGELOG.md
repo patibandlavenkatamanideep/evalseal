@@ -101,6 +101,13 @@ older version still verifies.
 
 ### Fixed
 
+- **The promptfoo quickstart sent readers to a release that has no importer.** Its
+  pilot checklist opened with `pip install evalseal` in a fresh virtual environment -
+  which installs 2.2.0, where the page's own first command answers *No such command
+  'import'. Did you mean 'report'?*. The page now says so at the top and says what to
+  install instead, and a test keeps the label there while the declared version is one
+  without the importer.
+
 - **An unreadable external proof left a traceback where a verdict belongs.**
   `verify_anchor` called `.get` on every entry of the anchor's `external_proofs`, so an
   anchor carrying `["no"]` - or `[42]`, or `[null]`, or a bare string, which would have

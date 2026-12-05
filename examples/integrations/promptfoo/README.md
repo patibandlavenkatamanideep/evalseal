@@ -4,6 +4,12 @@ Four commands. You need an export you already have and a Python with EvalSeal in
 No API key, no network, no model call — the export is a file, and everything here reads
 it.
 
+> **`evalseal import` is not in a release yet.** The published package is **2.2.0**, and
+> it has no `import` command: `pip install evalseal` followed by the first command here
+> answers *No such command 'import'. Did you mean 'report'?*. Until 2.3 ships, install
+> from a clone of this repository - `pip install -e .` - and everything below works as
+> written.
+
 If you have no export to hand, this repository ships a real one:
 [`tests/fixtures/importers/promptfoo/arithmetic-export.json`](../../../tests/fixtures/importers/promptfoo/arithmetic-export.json),
 written by promptfoo 0.125.1 with synthetic evaluation data. Its provenance is
@@ -186,7 +192,8 @@ Run this on **your own sanitized export**, not on the fixture. Twenty minutes.
 - [ ] **Sanitize first.** An export contains prompts and model outputs. If your dataset
       is sensitive, so is the export, and a receipt does not change that. Check before
       you attach one anywhere.
-- [ ] `pip install evalseal` in a fresh virtual environment. Note which version.
+- [ ] Install EvalSeal in a fresh virtual environment - from a clone while the importer
+      is unreleased, as above. Note which version.
 - [ ] `evalseal import your-export.json --ledger .evalseal/pilot.jsonl`.
       **Did it refuse?** If so, the message names the field. Record it — a refusal on a
       real export is the most useful thing this pilot can produce.

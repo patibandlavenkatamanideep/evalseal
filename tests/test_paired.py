@@ -342,16 +342,31 @@ def test_a_shift_smaller_than_the_old_noise_floor_can_now_be_detected():
     assert result.verdict == REGRESSION
 
 
+#: The oracle sweep is exhaustive to this count each way. `docs/readiness.md` says so,
+#: and `test_docs_contracts.py` checks that it still says the same number as this.
+ORACLE_LIMIT = 13
+
+
 def test_mcnemar_matches_scipy_style_enumeration():
-    """Cross-check the closed form against a direct sum over the binomial pmf."""
-    for b, c in [(0, 0), (1, 0), (3, 1), (7, 7), (9, 2), (12, 5)]:
-        n = b + c
-        if n == 0:
-            continue
-        k = min(b, c)
-        expected = min(1.0, 2.0 * sum(
-            math.comb(n, i) * 0.5 ** n for i in range(k + 1)))
-        assert exact_mcnemar(b, c) == pytest.approx(expected)
+    """Cross-check the closed form against a direct sum over the binomial pmf.
+
+    **Exhaustively**, over every discordant pair up to `ORACLE_LIMIT` each way. Six
+    hand-picked pairs used to stand here while readiness.md called it a check of
+    "every count up to 13 each way": 195 pairs, six of them checked. The grid is
+    cheap, so the claim and the test are now the same thing.
+    """
+    checked = 0
+    for b in range(ORACLE_LIMIT + 1):
+        for c in range(ORACLE_LIMIT + 1):
+            n = b + c
+            if n == 0:
+                continue
+            k = min(b, c)
+            expected = min(1.0, 2.0 * sum(
+                math.comb(n, i) * 0.5 ** n for i in range(k + 1)))
+            assert exact_mcnemar(b, c) == pytest.approx(expected), (b, c)
+            checked += 1
+    assert checked == (ORACLE_LIMIT + 1) ** 2 - 1
 
 
 # --- the surfaces that carry the result ---------------------------------------------

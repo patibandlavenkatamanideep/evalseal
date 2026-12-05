@@ -280,6 +280,21 @@ def test_two_imports_missing_the_same_field_are_not_thereby_comparable():
     assert "agree about nothing" in result.reason
 
 
+def test_the_refusal_reads_as_sentences_and_not_as_one_run_on():
+    """The paragraph that justifies the refusal is assembled from three pieces.
+
+    The middle one is a gap description taken from the receipt, which is written as a
+    sentence and ends without a full stop. Joined with a space it ran into the next
+    sentence: "...two imports are not comparable Both sides are missing it...". A reader
+    told two numbers cannot be compared will read this paragraph closely or not at all.
+    """
+    result = diff_records(import_export(EXPORT), import_export(EXPORT))
+    assert result.reason is not None
+    head, marker, _ = result.reason.partition("Both sides are missing it")
+    assert marker, result.reason
+    assert head.rstrip().endswith("."), head[-120:]
+
+
 def test_an_import_against_a_native_run_is_also_not_comparable():
     from conftest import make_dataset
 

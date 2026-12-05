@@ -407,7 +407,13 @@ def _imported_reason(before: RunRecord, after: RunRecord) -> str | None:
         "fingerprinted. "
     )
     if missing:
-        detail += f"The field that decides this is missing: {missing[0]} "
+        # The gap is the receipt's own sentence and carries no full stop, so appending
+        # the next sentence to it produced one run-on: "...are not comparable Both
+        # sides are missing it...". This is the paragraph that justifies a refusal; it
+        # has to read like one.
+        gap = missing[0].rstrip()
+        detail += (f"The field that decides this is missing: {gap}"
+                   f"{'' if gap.endswith('.') else '.'} ")
     if len(sides) == 2:
         detail += (
             "Both sides are missing it, which does not make them comparable: two "

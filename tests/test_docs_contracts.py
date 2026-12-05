@@ -493,6 +493,39 @@ def test_the_quickstart_transcript_is_what_the_commands_print(tmp_path, monkeypa
     for line in _fence(page, "Imported promptfoo").strip().splitlines():
         assert _flat(line) in _flat(result.output), line
 
+    # 2. Read the receipt. This step had no check at all, and its block was not what
+    # the command prints: the wrong bullet, two columns short, the rows in an order the
+    # report does not use. The width of the rendering belongs to whoever ran it, so the
+    # page quotes an abridged table and says so - but the numbers in it are checked
+    # here against `report --json`, which no rendering can reshape.
+    report = runner.invoke(app, ["report", "report.json"])
+    assert report.exit_code == 0, report.output
+    head, _, table = _fence(page, "\u2022 Source: imported").partition(" case_id")
+    for line in head.strip().splitlines():
+        assert _flat(line) in _flat(report.output), line
+
+    machine = runner.invoke(app, ["report", "report.json", "--json"])
+    assert machine.exit_code == 0, machine.output
+    cases = {case["case_id"]: case for case in json.loads(machine.output)["cases"]}
+    quoted = [row.strip() for row in table.splitlines()[1:] if row.strip()]
+    assert [row.rsplit(maxsplit=6)[0] for row in quoted] == list(cases), \
+        "the page's rows are not the report's rows in the report's order"
+    for row in quoted:
+        case_id, runs, passes, fails, flips, rate, majority = row.rsplit(maxsplit=6)
+        case = cases[case_id]
+        assert case["runs"] == int(runs), row
+        assert case["verdict_distribution"]["pass"] == int(passes), row
+        assert case["verdict_distribution"]["fail"] == int(fails), row
+        assert case["flip_count"] == int(flips), row
+        assert f"{case['flip_rate']:.0%}" == rate, row
+        assert {None: "-", 0: "FAIL", 1: "PASS"}[case["majority_verdict"]] == majority, row
+
+    # What the sentence under that table rests on: a case whose repeats all errored and
+    # a case that was graded and failed must not render alike. promptfoo marks both
+    # `success: false`.
+    assert cases["a case the provider errors on"]["verdict_sequence"] == "---"
+    assert cases["a question the provider answers wrongly"]["verdict_sequence"] == "FFF"
+
     # 3. Verify, clean and then tampered.
     ok = runner.invoke(app, ["verify", "--ledger", ".evalseal/promptfoo.jsonl",
                              "--artifacts"])

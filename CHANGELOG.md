@@ -101,6 +101,25 @@ older version still verifies.
 
 ### Fixed
 
+- **Step 2 of the promptfoo quickstart was never checked, and its output was not what
+  `evalseal report` prints.** The check written to pin that page covers steps 1, 3 and
+  4; step 2 was skipped, and the block under it had the wrong bullet character, was two
+  columns short, and listed the five cases in an order the report does not use. The page
+  then pointed at a verdict strip that is not in that table at all - it is
+  `verdict_sequence` in `report --json`, where an all-errored case reads `---` and a
+  graded failure reads `FFF`. The block is now marked as abridged, every number in it is
+  checked against `report --json` rather than against a rendering whose width belongs to
+  whoever ran it, and the strip is named where it actually appears. Found by walking the
+  page from a wheel built out of this branch, in an empty directory.
+
+- **The refusal to compare two imports ran two sentences together.** The paragraph is
+  assembled from three pieces and the middle one - a gap description taken from the
+  receipt - is written as a sentence without a full stop, so `evalseal diff` printed
+  *...two imports are not comparable Both sides are missing it...*. That paragraph is
+  the whole justification for refusing a comparison, which is a bad place to look
+  unproofread. The join is punctuated now, and a test asserts the sentence before
+  *Both sides* ends with one.
+
 - **The minimal example workflow floated on action tags three majors old.**
   `docs/github-action-example.yml` used `actions/checkout@v4`,
   `actions/setup-python@v5` and `actions/upload-artifact@v4` while this repository runs

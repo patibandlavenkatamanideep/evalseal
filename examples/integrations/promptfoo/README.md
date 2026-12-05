@@ -59,8 +59,12 @@ Three things worth noticing in that output.
 evalseal report report.json
 ```
 
+Abridged: the real table carries `stability` and `judge_prompt_hash` columns as well,
+the import warnings follow it, and your terminal's width decides where the long case
+ids wrap.
+
 ```
-- Source: imported from promptfoo 0.125.1, not measured here. sha256:8fa9e5f632bb008646fe...
+ • Source: imported from promptfoo 0.125.1, not measured here. sha256:8fa9e5f632bb008646fe...
   gap - repeat independence: promptfoo cached by default for this run and the export
         does not mark which rows were served from cache
   gap - scorer.impl_hash: the grading code is promptfoo's, at a version this export
@@ -68,22 +72,23 @@ evalseal report report.json
         imports are not comparable
   gap - target.served_model: promptfoo does not record what the provider said it
         served, so an alias resolving to a different snapshot would be invisible
-- Observations: Independence unknown: these numbers were imported from promptfoo, which
-  does not record whether a repeat was a fresh draw or a cached one being served again.
+ • Observations: Independence unknown: these numbers were imported from promptfoo, which
+   does not record whether a repeat was a fresh draw or a cached one being served again.
 
  case_id                                  runs  pass  fail  flips  flip_rate  majority
+ a case the provider errors on            3     0     0     0      0%         -
+ a question the provider answers wrongly  3     0     3     0      0%         FAIL
  addition                                 3     3     0     0      0%         PASS
  division with a non-integer result       3     3     0     0      0%         PASS
- a question the provider answers wrongly  3     0     3     0      0%         FAIL
  two assertions on one case               3     3     0     0      0%         PASS
- a case the provider errors on            3     0     0     0      0%         -
 ```
 
-The last row is the point of doing this at all. That case **errored** — the provider
+The first row is the point of doing this at all. That case **errored** — the provider
 never answered, so nothing was graded. promptfoo reports it as `success: false` with
-`score: 0`, exactly like the case above it that was graded and failed. Here they are
-different: three ungraded repeats versus three graded failures, and the verdict strip
-reads `---` rather than `FFF`.
+`score: 0`, exactly like the row under it that was graded and failed. Here they are
+different: three ungraded repeats against three graded failures. Its `majority` is `-`
+rather than `FAIL`, and in `evalseal report report.json --json` its `verdict_sequence`
+is `---` where the failing case's is `FFF`.
 
 ## 3. Verify
 

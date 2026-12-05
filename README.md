@@ -134,7 +134,13 @@ FAIL 5 case(s) exceed --max-flip-rate 0.10 (worst: b01 at 40%)
 ```
 
 The run output above is excerpted. `FPPFP` means the case failed twice in five tries.
-The gate exits `3` here by design.
+
+The last two commands answer different questions, and neither one is *is this model any
+good*. `verify` is an integrity check: the ledger's hash chain is intact, so the receipt
+still says what it said when it was written. `gate` is a policy decision: these numbers
+do not meet the thresholds set on the command line, so CI fails with exit `3`. A receipt
+that verifies can fail the gate, and a receipt that passes the gate can still describe a
+model you should not ship.
 
 Exit codes: `0` passed, `3` a gate or stability policy failed, `1` the tool failed.
 For pull requests, [docs/pr-receipt-workflow.md](docs/pr-receipt-workflow.md) is a

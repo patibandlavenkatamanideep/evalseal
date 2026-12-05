@@ -3,7 +3,13 @@
 **A single eval score is one sample. EvalSeal runs the eval N times, seals what actually
 graded it, and refuses to compare two runs that were graded differently.**
 
-Two models on 150 GSM8K problems, five runs each, same grading:
+![Terminal replay: mean score 0.92, five unstable cases, one intact ledger record, and a failed flip-rate gate (exit 3).](docs/assets/terminal-demo.gif)
+
+**A 0.92 mean clears the score threshold.** The gate still blocks CI because five cases
+exceed the 10% flip-rate limit. [Reproduce the demo](#quickstart) with no API key.
+
+In a separate benchmark, two models ran on 150 GSM8K problems, five times each with the
+same grading:
 
 | | gemini-2.5-flash | gemma-4-26b-a4b-it |
 |---|---|---|
@@ -105,32 +111,20 @@ A partial check that reads like a full one is worse than no check:
 
 ```bash
 pip install evalseal
-
-# The recorded demo (examples + cassette) lives in the repo.
 git clone https://github.com/patibandlavenkatamanideep/evalseal && cd evalseal
-
-# Replays the committed cassette: no API key, no network.
-evalseal run \
-  --dataset examples/borderline_judge/dataset.jsonl \
-  --target-config examples/borderline_judge/target.json \
-  --scorer-config examples/borderline_judge/scorer.json \
-  --n 5
 ```
 
 ### Two minutes, no API key
 
+Replay the committed responses from a fresh clone. `--fail-on none` lets the run finish
+and write its receipt; the separate `gate` command makes the CI decision.
+
 ```console
-$ evalseal run --suite examples/borderline_judge/suite.json --show-cases --unstable-only
+$ evalseal run --suite examples/borderline_judge/suite.json --quiet --fail-on none
 Aggregate: 20 cases · mean 0.92 · 15 stable / 0 borderline / 5 unstable
 
- case_id  runs  pass  fail  flips  flip_rate  majority  stability  judge_prompt_hash
- b01      5     3     2     2      40%        PASS      unstable   sha256:c2f9b20
- b10      5     3     2     2      40%        PASS      unstable   sha256:c2f9b20
- b16      5     3     2     2      40%        PASS      unstable   sha256:c2f9b20
- b05      5     4     1     1      20%        PASS      unstable   sha256:c2f9b20
- b19      5     4     1     1      20%        PASS      unstable   sha256:c2f9b20
-
-5 case(s) fail --fail-on unstable: b01, b05, b10, b16, b19
+ case  verdicts  mean  95% CI        flip rate  stability
+ b01   FPPFP     0.60  [0.23, 0.88]  40%        UNSTABLE
 
 $ evalseal verify
 Chain intact: 1 record(s).
@@ -138,6 +132,15 @@ Chain intact: 1 record(s).
 $ evalseal gate --min-score 0.85 --max-flip-rate 0.10
 FAIL 5 case(s) exceed --max-flip-rate 0.10 (worst: b01 at 40%)
 ```
+
+The run output above is excerpted. `FPPFP` means the case failed twice in five tries.
+
+The last two commands answer different questions, and neither one is *is this model any
+good*. `verify` is an integrity check: the ledger's hash chain is intact, so the receipt
+still says what it said when it was written. `gate` is a policy decision: these numbers
+do not meet the thresholds set on the command line, so CI fails with exit `3`. A receipt
+that verifies can fail the gate, and a receipt that passes the gate can still describe a
+model you should not ship.
 
 Exit codes: `0` passed, `3` a gate or stability policy failed, `1` the tool failed.
 For pull requests, [docs/pr-receipt-workflow.md](docs/pr-receipt-workflow.md) is a
